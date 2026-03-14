@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كتالوج المنتجات</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f8fa;--surface:#fff;--s2:#f0f3f7;--border:#d0d7de;--accent:#1F4E79;--a2:#2ea043;--a3:#cf222e;--a4:#e3b341;--text:#1f2328;--t2:#57606a;--t3:#8c959f;--r:10px;--f:'Cairo',sans-serif}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--f);background:var(--bg);color:var(--text);min-height:100vh;direction:rtl}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:245px;min-width:245px;background:var(--accent);display:flex;flex-direction:column;padding:1.5rem 1.25rem;position:fixed;top:0;right:0;bottom:0;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid rgba(255,255,255,.2)}
+.logo-i{font-size:26px}.logo-t{font-size:15px;font-weight:700;color:#fff}.logo-s{font-size:11px;color:rgba(255,255,255,.55)}
+.sbl{font-size:10px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.08em;margin:.9rem 0 .4rem}
+.sr{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.sr:last-of-type{border:none}.sk{font-size:12px;color:rgba(255,255,255,.6)}.sv{font-size:13px;font-weight:700;color:#fff}
+/* Live badge */
+.live-badge{display:flex;align-items:center;gap:6px;padding:6px 10px;background:rgba(46,160,67,.2);border:1px solid rgba(46,160,67,.4);border-radius:20px;margin-bottom:.75rem}
+.live-dot{width:8px;height:8px;background:#3fb950;border-radius:50%;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+.live-text{font-size:11px;color:#7ee787;font-weight:700}
+.gbtn{width:100%;height:42px;background:var(--a2);border:none;border-radius:8px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--f);margin-top:.5rem;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.gbtn:hover{background:#3fb950}
+.rbtn{width:100%;height:36px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:8px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--f);margin-top:.5rem;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
+.rbtn:hover{background:rgba(255,255,255,.2)}
+.gst{font-size:11px;text-align:center;margin-top:.4rem;min-height:15px}
+.tg-link{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(41,182,246,.15);border:1px solid rgba(41,182,246,.3);border-radius:8px;margin-top:.5rem;text-decoration:none}
+.tg-icon{font-size:16px}.tg-text{font-size:11px;color:#81d4fa}
+.main{flex:1;margin-right:245px;padding:2rem 2.5rem;max-width:1100px}
+.pt{font-size:22px;font-weight:900;margin-bottom:4px}.ps{font-size:13px;color:var(--t2);margin-bottom:1.5rem}
+/* Status bar */
+.status-bar{display:flex;align-items:center;gap:10px;padding:.6rem 1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.25rem;font-size:12px;color:var(--t2)}
+.status-bar.new-item{border-color:var(--a2);background:#f0fff4;animation:flash .5s ease}
+@keyframes flash{0%{background:#d4edda}100%{background:#f0fff4}}
+.sb-dot{width:8px;height:8px;border-radius:50%;background:var(--a2);animation:pulse 1.5s ease-in-out infinite}
+.last-update{margin-right:auto;color:var(--t3)}
+/* Grid */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem}
+.pc{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden;transition:box-shadow .15s,transform .15s;position:relative;animation:cardIn .3s ease}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.pc:hover{box-shadow:0 4px 16px rgba(0,0,0,.09)}
+.pc.new{border-color:var(--a2);box-shadow:0 0 0 3px rgba(46,160,67,.15)}
+.pc.selected-card{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,78,121,.15)}
+.iz{width:100%;height:180px;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.iz img{width:100%;height:100%;object-fit:contain}
+.iz-ph{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--t3)}
+.iz-ph svg{width:28px;height:28px;opacity:.3}.iz-ph span{font-size:11px}
+.cb{padding:.75rem}
+.fl{margin-bottom:.4rem}
+.fl lbl{font-size:10px;font-weight:700;color:var(--t2);display:block;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em}
+.fv{font-size:13px;color:var(--text);padding:4px 8px;background:var(--s2);border-radius:6px;min-height:28px;display:flex;align-items:center}
+.fv.pri{font-weight:700;color:var(--accent);font-size:14px}
+.cn{position:absolute;top:8px;right:8px;width:22px;height:22px;background:var(--accent);color:#fff;border-radius:50%;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.new-badge{position:absolute;top:8px;left:8px;background:var(--a2);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px}
+.rm-btn{width:100%;margin-top:.5rem;height:28px;background:none;border:1px solid var(--border);border-radius:6px;color:var(--t3);font-size:12px;cursor:pointer;font-family:var(--f);transition:all .15s}
+.rm-btn:hover{background:#fff0f0;border-color:var(--a3);color:var(--a3)}
+/* Add form */
+.add-form{background:var(--surface);border:1.5px solid var(--accent);border-radius:var(--r);padding:1.25rem;margin-bottom:1rem;animation:cardIn .2s ease}
+.add-form-title{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:.75rem}
+.af-grid{display:grid;grid-template-columns:160px 1fr;gap:1rem}
+@media(max-width:600px){.af-grid{grid-template-columns:1fr}}
+.af-img-zone{height:160px;background:var(--s2);border:1.5px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:border .15s}
+.af-img-zone:hover{border-color:var(--accent)}
+.af-img-zone img{width:100%;height:100%;object-fit:contain}
+.af-ph{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--t3);pointer-events:none}
+.af-ph span{font-size:12px}
+.af-fields{display:flex;flex-direction:column;gap:.5rem}
+.af-field label{font-size:10px;font-weight:700;color:var(--t2);display:block;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em}
+.af-field input{width:100%;height:32px;border:1px solid var(--border);border-radius:6px;padding:0 9px;font-size:13px;font-family:var(--f);color:var(--text);outline:none;transition:border .15s}
+.af-field input:focus{border-color:var(--accent)}
+.af-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:.25rem}
+/* Google Sheets bar */
+.gs-bar{background:var(--surface);border:1px solid #0F9D58;border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1rem;animation:cardIn .2s ease}
+/* Drawer (edit panel) */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;opacity:0;pointer-events:none;transition:opacity .25s}
+.drawer-overlay.open{opacity:1;pointer-events:all}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:340px;background:var(--surface);z-index:301;transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);overflow-y:auto;padding:1.5rem;box-shadow:4px 0 24px rgba(0,0,0,.15)}
+.drawer.open{transform:translateX(0)}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.drawer-title{font-size:16px;font-weight:700}.close-btn{background:none;border:none;cursor:pointer;font-size:20px;color:var(--t3);line-height:1;padding:0 4px}
+.close-btn:hover{color:var(--text)}
+/* Overlay (other modals) */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center}
+.ov.open{display:flex}
+.modal{background:#fff;border-radius:12px;padding:1.5rem;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.mt{font-size:16px;font-weight:700;margin-bottom:.2rem}.ms{font-size:12px;color:var(--t2);margin-bottom:1rem}
+.mf{margin-bottom:.7rem}.mf label{font-size:12px;font-weight:600;color:var(--t2);display:block;margin-bottom:3px}
+.mf input,.mf select{width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 11px;font-size:13px;font-family:var(--f);color:var(--text);outline:none}
+.mf input:focus,.mf select:focus{border-color:var(--accent)}
+.ma{display:flex;gap:8px;justify-content:flex-end;margin-top:1rem}
+.ptable{width:100%;border-collapse:collapse;font-size:11px;margin-top:.5rem;overflow-x:auto;display:block}
+.ptable th{background:var(--s2);padding:5px 8px;text-align:right;border:1px solid var(--border);font-weight:700;white-space:nowrap}
+.ptable td{padding:4px 8px;border:1px solid var(--border);color:var(--t2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Auto-refresh toggle */
+.ar-row{display:flex;align-items:center;gap:8px;margin-top:.5rem}
+.ar-label{font-size:12px;color:rgba(255,255,255,.6)}
+.ar-toggle{width:32px;height:18px;background:rgba(255,255,255,.2);border-radius:9px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.ar-toggle.on{background:var(--a2)}
+.ar-thumb{position:absolute;width:12px;height:12px;background:#fff;border-radius:50%;top:3px;right:3px;transition:transform .2s}
+.ar-toggle.on .ar-thumb{transform:translateX(-14px)}
+@media(max-width:700px){.sidebar{display:none}.main{margin-right:0;padding:1rem}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="logo"><div class="logo-i">📦</div><div><div class="logo-t">كتالوج المنتجات</div><div class="logo-s">مزامنة مع البوت</div></div></div>
+
+  <!-- Live indicator -->
+  <div class="live-badge"><div class="live-dot"></div><div class="live-text">متصل بالبوت</div></div>
+
+  <div class="sbl">إحصائيات</div>
+  <div class="sr"><span class="sk">المنتجات</span><span class="sv" id="stt">0</span></div>
+  <div class="sr"><span class="sk">بصورة</span><span class="sv" id="sti">0</span></div>
+  <div class="sr"><span class="sk">بسعر</span><span class="sv" id="stp">0</span></div>
+
+  <!-- Auto refresh -->
+  <div class="ar-row">
+    <div class="ar-toggle on" id="arToggle" onclick="toggleAR()"><div class="ar-thumb"></div></div>
+    <span class="ar-label">تحديث تلقائي كل 3 ثواني</span>
+  </div>
+
+  <div class="sbl" style="margin-top:1rem">إجراءات</div>
+  <button class="rbtn" onclick="fetchProducts()">🔄 تحديث الآن</button>
+  <button class="gbtn" onclick="exportExcel()">⬇ تصدير Excel</button>
+  <div class="gst" id="gst"></div>
+
+  <!-- Telegram link -->
+  <a class="tg-link" href="https://t.me/anaabdallah_bot" target="_blank">
+    <span class="tg-icon">✈</span>
+    <span class="tg-text">فتح البوت @anaabdallah_bot</span>
+  </a>
+</aside>
+
+<main class="main">
+  <div class="pt">كتالوج المنتجات</div>
+  <div class="ps">أضف منتجات من الموقع أو من البوت — بيتحدث تلقائياً</div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="sb-dot"></div>
+    <span id="statusTxt">جاري التحميل...</span>
+    <span class="last-update" id="lastUpdate"></span>
+  </div>
+
+  <!-- Add product form -->
+  <div class="add-form" id="addFormWrap" style="display:none">
+    <div class="add-form-title">إضافة منتج جديد</div>
+    <div class="af-grid">
+      <!-- Image zone -->
+      <div class="af-img-zone" id="afImgZone" onclick="document.getElementById('afFile').click()">
+        <input type="file" id="afFile" accept="image/*" style="display:none" onchange="onAfFile(this)">
+        <div id="afImgPreview" class="af-ph">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>اضغط لرفع صورة</span>
+        </div>
+      </div>
+      <!-- Fields -->
+      <div class="af-fields">
+        <div class="af-field"><label>رقم الصنف</label><input id="afSku" placeholder="مثال: 1893--9"></div>
+        <div class="af-field"><label>وصف الصنف</label><input id="afDesc" placeholder="مثال: SUPER HERO"></div>
+        <div class="af-field"><label>السعر</label><input id="afPrice" type="number" placeholder="0"></div>
+        <div class="af-field"><label>رابط صورة (URL) — بديل للرفع</label><input id="afUrl" type="url" placeholder="https://example.com/image.jpg" oninput="onAfUrl()"></div>
+        <div class="af-actions">
+          <button class="btn p" onclick="submitProduct()">+ إضافة</button>
+          <button class="btn" onclick="toggleForm()">إلغاء</button>
+          <span id="afStatus" style="font-size:12px;color:var(--t2)"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets import -->
+  <div class="gs-bar" id="gsBar" style="display:none">
+    <div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:.6rem">استيراد من Google Sheets</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="gsUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." style="flex:1;min-width:200px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 10px;font-size:12px;font-family:var(--f);outline:none">
+      <button class="btn p" onclick="loadGs()" id="gsLoadBtn">تحميل</button>
+      <button class="btn" onclick="document.getElementById('gsBar').style.display='none'">إلغاء</button>
+    </div>
+    <div id="gsStatus" style="font-size:12px;color:var(--t2);margin-top:.4rem;min-height:16px"></div>
+    <div id="gsFields" style="display:none;margin-top:.75rem">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:.5rem">
+        <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">رقم الصنف</label><select id="gfSku" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+        <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">الوصف</label><select id="gfDesc" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+        <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">السعر</label><select id="gfPrice" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+        <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">رابط الصورة</label><select id="gfImg" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+        <button class="btn p" onclick="doGsImport()" style="align-self:flex-end;height:30px">استيراد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit drawer (slides from left) -->
+  <div class="drawer-overlay" id="editOverlay" onclick="closeEdit()"></div>
+  <div class="drawer" id="editDrawer">
+    <div class="drawer-header">
+      <div class="drawer-title">✏️ تعديل المنتج</div>
+      <button class="close-btn" onclick="closeEdit()">×</button>
+    </div>
+
+    <!-- صورة -->
+    <div class="af-img-zone" id="editImgZone" onclick="document.getElementById('editFile').click()" style="height:160px;margin-bottom:1rem">
+      <input type="file" id="editFile" accept="image/*" style="display:none" onchange="onEditFile(this)">
+      <div id="editImgPreview" class="af-ph">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        <span style="font-size:11px">اضغط لتغيير الصورة</span>
+      </div>
+    </div>
+
+    <!-- حقول -->
+    <div class="af-field" style="margin-bottom:.6rem"><label>رقم الصنف</label><input id="editSku" placeholder="مثال: 1893--9"></div>
+    <div class="af-field" style="margin-bottom:.6rem"><label>وصف الصنف</label><input id="editDesc" placeholder="مثال: SUPER HERO"></div>
+    <div class="af-field" style="margin-bottom:.6rem"><label>السعر</label><input id="editPrice" type="number" placeholder="0"></div>
+    <div class="af-field" style="margin-bottom:1rem"><label>رابط صورة (URL)</label><input id="editUrl" type="url" placeholder="https://..." oninput="onEditUrl()"></div>
+
+    <div id="editStatus" style="font-size:12px;color:var(--t2);min-height:16px;margin-bottom:.75rem"></div>
+
+    <div style="display:flex;gap:8px">
+      <button class="btn p" style="flex:1;height:40px;font-size:14px" onclick="saveEdit()">💾 حفظ</button>
+      <button class="btn" onclick="closeEdit()">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- Local file import modal -->
+  <div class="ov" id="fileImportOv">
+    <div class="modal" style="width:520px">
+      <div class="mt">استيراد من Excel / CSV</div>
+      <div class="ms">اختار الملف وحدد الأعمدة</div>
+      <div class="mf">
+        <label>الملف</label>
+        <input type="file" id="localFile" accept=".xlsx,.xls,.csv" onchange="loadLocalFile(this)" style="height:auto;padding:6px">
+      </div>
+      <div id="localStatus" style="font-size:12px;color:var(--t2);margin:.4rem 0;min-height:16px"></div>
+      <div id="localFields" style="display:none">
+        <hr style="border:none;border-top:1px solid var(--border);margin:.75rem 0">
+        <div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:.5rem">حدد الأعمدة</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">رقم الصنف</label><select id="lSku" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+          <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">الوصف</label><select id="lDesc" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+          <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">السعر</label><select id="lPrice" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+          <div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">رابط الصورة</label><select id="lImg" style="height:30px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px;font-family:var(--f);color:var(--text)"></select></div>
+        </div>
+        <div id="localPreview" style="overflow-x:auto;margin-top:.75rem"></div>
+      </div>
+      <div class="ma">
+        <button class="btn" onclick="document.getElementById('fileImportOv').classList.remove('open')">إلغاء</button>
+        <button class="btn p" id="localImportBtn" style="display:none" onclick="doLocalImport()">استيراد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:center">
+    <button class="btn p" onclick="toggleForm()">+ منتج جديد</button>
+    <button class="btn" onclick="toggleGs()">🟢 Google Sheets</button>
+    <button class="btn" onclick="document.getElementById('fileImportOv').classList.add('open')">📂 استيراد ملف</button>
+    <button class="btn" onclick="fetchProducts()">🔄 تحديث</button>
+    <div class="sep"></div>
+    <button class="btn" id="selectModeBtn" onclick="toggleSelectMode()">☑ تحديد للحذف</button>
+    <button class="btn d" id="deleteSelectedBtn" style="display:none" onclick="deleteSelected()">🗑 حذف المحدد (<span id="selCount">0</span>)</button>
+    <button class="btn d" onclick="deleteAll()">🗑 مسح الكل</button>
+  </div>
+
+  <div class="pgrid" id="grid">
+    <div class="empty"><div class="ei">📦</div><div style="font-size:15px;font-weight:700;margin-bottom:.5rem">جاري التحميل...</div></div>
+  </div>
+</main>
+</div>
+
+<script>
+var products=[], autoRefresh=true, arTimer=null, newIds=new Set();
+var afFileData=null, gsRawRows=[], gsHdrs=[];
+var selectMode=false, selectedSet=new Set();
+var localFileData=null;
+var editIdx=-1, editFileData=null;
+
+// ── Edit drawer ──
+function openEdit(i){
+  if(selectMode) return;
+  editIdx=i; editFileData=null;
+  var p=products[i];
+  document.getElementById('editSku').value=p.sku||'';
+  document.getElementById('editDesc').value=p.desc||'';
+  document.getElementById('editPrice').value=p.price||'';
+  document.getElementById('editUrl').value=p.img_url||'';
+  document.getElementById('editStatus').textContent='';
+  var pv=document.getElementById('editImgPreview');
+  if(p.img_b64){
+    pv.className='';
+    pv.innerHTML='<img src="'+p.img_b64+'" style="width:100%;height:100%;object-fit:contain">';
+  } else {
+    pv.className='af-ph';
+    pv.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span style="font-size:11px">اضغط لتغيير الصورة</span>';
+  }
+  document.getElementById('editDrawer').classList.add('open');
+  document.getElementById('editOverlay').classList.add('open');
+}
+function closeEdit(){
+  document.getElementById('editDrawer').classList.remove('open');
+  document.getElementById('editOverlay').classList.remove('open');
+  editIdx=-1; editFileData=null;
+}
+function onEditFile(inp){
+  var f=inp.files[0]; if(!f) return;
+  editFileData=f;
+  var r=new FileReader();
+  r.onload=function(e){
+    var pv=document.getElementById('editImgPreview');
+    pv.className='';
+    pv.innerHTML='<img src="'+e.target.result+'" style="width:100%;height:100%;object-fit:contain">';
+  };
+  r.readAsDataURL(f);
+}
+function onEditUrl(){
+  var url=document.getElementById('editUrl').value.trim();
+  if(!url) return;
+  var pv=document.getElementById('editImgPreview');
+  pv.className='';
+  pv.innerHTML='<img src="'+xe(url)+'" style="width:100%;height:100%;object-fit:contain" onerror="this.style.opacity=.3">';
+}
+async function saveEdit(){
+  if(editIdx<0) return;
+  var st=document.getElementById('editStatus');
+  st.textContent='⏳ جاري الحفظ...'; st.style.color='var(--t2)';
+  var fd=new FormData();
+  fd.append('sku',   document.getElementById('editSku').value.trim());
+  fd.append('desc',  document.getElementById('editDesc').value.trim());
+  fd.append('price', document.getElementById('editPrice').value.trim());
+  fd.append('img_url', document.getElementById('editUrl').value.trim());
+  if(editFileData) fd.append('image', editFileData);
+  try{
+    var resp=await fetch('/api/products/'+editIdx, {method:'PUT', body:fd});
+    var data=await resp.json();
+    if(data.ok){
+      st.textContent='✓ تم الحفظ!'; st.style.color='var(--a2)';
+      await fetchProducts();
+      setTimeout(closeEdit, 600);
+    } else { st.textContent='❌ خطأ'; st.style.color='var(--a3)'; }
+  }catch(e){ st.textContent='❌ '+e.message; st.style.color='var(--a3)'; }
+}
+
+// ── Select & Delete ──
+function toggleSelectMode(){
+  selectMode=!selectMode;
+  selectedSet.clear();
+  document.getElementById('selectModeBtn').style.background=selectMode?'var(--accent)':'';
+  document.getElementById('selectModeBtn').style.color=selectMode?'#fff':'';
+  document.getElementById('deleteSelectedBtn').style.display=selectMode?'':'none';
+  document.getElementById('selCount').textContent='0';
+  renderGrid();
+}
+function toggleSelect(idx){
+  if(selectedSet.has(idx)) selectedSet.delete(idx);
+  else selectedSet.add(idx);
+  document.getElementById('selCount').textContent=selectedSet.size;
+  var card=document.getElementById('c'+idx);
+  if(card) card.classList.toggle('selected-card', selectedSet.has(idx));
+}
+async function deleteSelected(){
+  if(!selectedSet.size){return}
+  if(!confirm('هتحذف '+selectedSet.size+' منتج؟')) return;
+  await fetch('/api/products/bulk-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({indices:[...selectedSet]})});
+  selectedSet.clear();
+  selectMode=false;
+  document.getElementById('selectModeBtn').style.background='';
+  document.getElementById('selectModeBtn').style.color='';
+  document.getElementById('deleteSelectedBtn').style.display='none';
+  await fetchProducts();
+}
+async function deleteAll(){
+  if(!products.length) return;
+  if(!confirm('هتمسح كل المنتجات ('+products.length+')؟')) return;
+  await fetch('/api/products/bulk-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({all:true})});
+  await fetchProducts();
+}
+
+// ── Local file import ──
+async function loadLocalFile(inp){
+  var f=inp.files[0]; if(!f) return;
+  localFileData=f;
+  document.getElementById('localStatus').textContent='⏳ جاري القراءة...';
+  var fd=new FormData(); fd.append('file',f);
+  try{
+    var resp=await fetch('/api/import-file',{method:'POST',body:fd});
+    var data=await resp.json();
+    if(data.error){document.getElementById('localStatus').textContent='❌ '+data.error;return}
+    var hdrs=data.headers||[];
+    document.getElementById('localStatus').textContent='✅ '+hdrs.length+' عمود — حدد الأعمدة';
+    var none='<option value="">—</option>';
+    var opts=none+hdrs.map(function(h){return'<option value="'+xe(h)+'">'+xe(h)+'</option>'}).join('');
+    function ad(kws){var r='';hdrs.forEach(function(h){kws.forEach(function(k){if(String(h).toLowerCase().indexOf(k)>-1)r=h})});return r}
+    function sv(id,v){var s=document.getElementById(id);s.innerHTML=opts;if(v)s.value=v}
+    sv('lSku',  ad(['رقم','sku','code','كود']));
+    sv('lDesc', ad(['وصف','desc','name','اسم']));
+    sv('lPrice',ad(['سعر','price']));
+    sv('lImg',  ad(['صور','img','image','url','link']));
+    // preview
+    var prev='<table class="ptable"><thead><tr>'+hdrs.map(function(h){return'<th>'+xe(h)+'</th>'}).join('')+'</tr></thead><tbody>'+
+      (data.preview||[]).map(function(row){return'<tr>'+hdrs.map(function(h){return'<td>'+xe(String(row[h]||''))+'</td>'}).join('')+'</tr>'}).join('')+
+      '</tbody></table>';
+    document.getElementById('localPreview').innerHTML=prev;
+    document.getElementById('localFields').style.display='block';
+    document.getElementById('localImportBtn').style.display='';
+  }catch(e){document.getElementById('localStatus').textContent='❌ خطأ: '+e.message}
+}
+async function doLocalImport(){
+  var fd=new FormData();
+  fd.append('file', localFileData);
+  fd.append('sku_col',   document.getElementById('lSku').value);
+  fd.append('desc_col',  document.getElementById('lDesc').value);
+  fd.append('price_col', document.getElementById('lPrice').value);
+  fd.append('img_col',   document.getElementById('lImg').value);
+  document.getElementById('localStatus').textContent='⏳ جاري الاستيراد...';
+  try{
+    var resp=await fetch('/api/import-file',{method:'POST',body:fd});
+    var data=await resp.json();
+    if(data.ok){
+      document.getElementById('fileImportOv').classList.remove('open');
+      await fetchProducts();
+      alert('✅ تم استيراد '+data.added+' منتج');
+    }else{document.getElementById('localStatus').textContent='❌ '+(data.error||'خطأ')}
+  }catch(e){document.getElementById('localStatus').textContent='❌ '+e.message}
+}
+
+// ── Add product form ──
+function toggleForm(){
+  var w=document.getElementById('addFormWrap');
+  w.style.display=w.style.display==='none'?'block':'none';
+  if(w.style.display==='block'){afFileData=null;resetForm();}
+}
+function resetForm(){
+  ['afSku','afDesc','afPrice','afUrl'].forEach(function(id){document.getElementById(id).value=''});
+  document.getElementById('afImgPreview').innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>اضغط لرفع صورة</span>';
+  document.getElementById('afImgPreview').className='af-ph';
+  document.getElementById('afStatus').textContent='';
+  afFileData=null;
+}
+function onAfFile(inp){
+  var f=inp.files[0];if(!f)return;
+  afFileData=f;
+  var r=new FileReader();
+  r.onload=function(e){
+    var pv=document.getElementById('afImgPreview');
+    pv.className='';
+    pv.innerHTML='<img src="'+e.target.result+'" style="width:100%;height:100%;object-fit:contain">';
+  };
+  r.readAsDataURL(f);
+}
+function onAfUrl(){
+  var url=document.getElementById('afUrl').value.trim();
+  if(!url) return;
+  var pv=document.getElementById('afImgPreview');
+  pv.className='';
+  pv.innerHTML='<img src="'+xe(url)+'" style="width:100%;height:100%;object-fit:contain" onerror="this.style.opacity=.3">';
+}
+async function submitProduct(){
+  var st=document.getElementById('afStatus');
+  st.textContent='جاري الحفظ...';st.style.color='var(--t2)';
+  var fd=new FormData();
+  fd.append('sku',   document.getElementById('afSku').value.trim());
+  fd.append('desc',  document.getElementById('afDesc').value.trim());
+  fd.append('price', document.getElementById('afPrice').value.trim());
+  fd.append('img_url', document.getElementById('afUrl').value.trim());
+  if(afFileData) fd.append('image', afFileData);
+  try{
+    var resp=await fetch('/api/products',{method:'POST',body:fd});
+    var data=await resp.json();
+    if(data.ok){
+      st.textContent='✓ تم الحفظ!';st.style.color='var(--a2)';
+      resetForm();
+      await fetchProducts();
+      setTimeout(function(){document.getElementById('addFormWrap').style.display='none'},600);
+    }else{st.textContent='خطأ';st.style.color='var(--a3)'}
+  }catch(e){st.textContent='تأكد إن السيرفر شغال';st.style.color='var(--a3)'}
+}
+
+// ── Google Sheets ──
+function toggleGs(){
+  var b=document.getElementById('gsBar');
+  b.style.display=b.style.display==='none'?'block':'none';
+}
+function parseCsv(text){
+  var lines=text.split('\n').filter(function(l){return l.trim()});
+  function pl(line){
+    var res=[],cur='',inQ=false;
+    for(var i=0;i<line.length;i++){
+      var c=line[i];
+      if(c==='"'){inQ=!inQ}else if(c===','&&!inQ){res.push(cur.trim());cur='';}else cur+=c;
+    }
+    res.push(cur.trim());return res;
+  }
+  var hdrs=pl(lines[0]);
+  var rows=lines.slice(1).map(function(l){
+    var arr=pl(l);
+    return hdrs.reduce(function(o,h,i){o[h]=arr[i]||'';return o},{});
+  }).filter(function(r){return Object.values(r).some(function(v){return v})});
+  return{hdrs:hdrs,rows:rows};
+}
+async function loadGs(){
+  var url=document.getElementById('gsUrl').value.trim();
+  var st=document.getElementById('gsStatus');
+  if(!url){st.textContent='❌ حط الرابط الأول';return}
+  st.textContent='⏳ جاري التحميل...';
+  document.getElementById('gsLoadBtn').disabled=true;
+  try{
+    // السيرفر هو اللي بيجيب البيانات — بيحل مشكلة CORS
+    var resp=await fetch('/api/gsheets?url='+encodeURIComponent(url));
+    var data=await resp.json();
+    if(data.error){
+      st.innerHTML='❌ '+data.error;
+      document.getElementById('gsLoadBtn').disabled=false;
+      return;
+    }
+    gsHdrs=data.headers;
+    gsRawRows=data.rows;
+    var note=data.note?' ⚠️ '+data.note:'';
+    var imgTxt=data.imageCount?' — '+data.imageCount+' صورة':'';
+    st.textContent='✅ تم تحميل '+gsRawRows.length+' صف'+imgTxt+note;
+    renderGsSelects();
+    document.getElementById('gsFields').style.display='block';
+  }catch(e){
+    st.textContent='❌ تعذر التحميل — تأكد إن السيرفر شغال';
+  }
+  document.getElementById('gsLoadBtn').disabled=false;
+}
+function autoDetect(kws){
+  var r='';
+  gsHdrs.forEach(function(h){kws.forEach(function(k){if(String(h).toLowerCase().indexOf(k)>-1)r=h})});
+  return r;
+}
+function renderGsSelects(){
+  var none='<option value="">—</option>';
+  var opts=none+gsHdrs.map(function(h){return'<option value="'+xe(h)+'">'+xe(h)+'</option>'}).join('');
+  function setVal(id,v){var s=document.getElementById(id);s.innerHTML=opts;if(v)s.value=v}
+  setVal('gfSku',  autoDetect(['رقم','sku','code','كود']));
+  setVal('gfDesc', autoDetect(['وصف','desc','name','اسم']));
+  setVal('gfPrice',autoDetect(['سعر','price']));
+  setVal('gfImg',  autoDetect(['صور','img','image','url','link']));
+}
+async function doGsImport(){
+  var sk=document.getElementById('gfSku').value, dk=document.getElementById('gfDesc').value;
+  var pk=document.getElementById('gfPrice').value, ik=document.getElementById('gfImg').value;
+  var n=0, imgN=0;
+  for(var row of gsRawRows){
+    var fd=new FormData();
+    if(sk) fd.append('sku',   String(row[sk]||''));
+    if(dk) fd.append('desc',  String(row[dk]||''));
+    if(pk) fd.append('price', String(row[pk]||''));
+
+    // الصورة — إما من العمود المختار أو من __img_col__ (Apps Script)
+    var imgVal='';
+    var imgCol=ik||row['__img_col__']||'';
+    if(imgCol) imgVal=String(row[imgCol]||'');
+
+    if(imgVal){
+      if(imgVal.startsWith('data:image')){
+        // base64 من Apps Script — حوّله لـ Blob وارفعه
+        try{
+          var arr=imgVal.split(','), mime=arr[0].match(/:(.*?);/)[1];
+          var bstr=atob(arr[1]), u8arr=new Uint8Array(bstr.length);
+          for(var i=0;i<bstr.length;i++) u8arr[i]=bstr.charCodeAt(i);
+          fd.append('image', new Blob([u8arr],{type:mime}), 'product_'+n+'.png');
+          imgN++;
+        }catch(e){console.warn('base64 error',e)}
+      } else if(imgVal.startsWith('http')){
+        fd.append('img_url', imgVal);
+        imgN++;
+      }
+    }
+    await fetch('/api/products',{method:'POST',body:fd});
+    n++;
+  }
+  document.getElementById('gsBar').style.display='none';
+  await fetchProducts();
+  alert('✅ تم استيراد '+n+' منتج'+(imgN?' ('+imgN+' بصورة)':''));
+}
+
+async function fetchProducts(){
+  try{
+    var resp=await fetch('/api/products');
+    if(!resp.ok) throw new Error('server error');
+    var data=await resp.json();
+    var wasCount=products.length;
+    products=data.products||[];
+    renderGrid(wasCount < products.length);
+    updateStats();
+    updateStatus('متصل ● '+products.length+' منتج',false);
+    document.getElementById('lastUpdate').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-EG');
+    if(wasCount < products.length && wasCount > 0){
+      // منتجات جديدة!
+      showNewAlert(products.length - wasCount);
+    }
+  }catch(e){
+    updateStatus('تعذر الاتصال بالسيرفر',true);
+    document.getElementById('lastUpdate').textContent='تأكد إن server.py شغال';
+  }
+}
+
+function showNewAlert(n){
+  var bar=document.getElementById('statusBar');
+  bar.classList.add('new-item');
+  setTimeout(function(){bar.classList.remove('new-item')},1000);
+  // mark new cards
+  newIds.clear();
+  for(var i=products.length-n;i<products.length;i++) newIds.add(i);
+}
+
+function renderGrid(hasNew){
+  var g=document.getElementById('grid');
+  if(!products.length){
+    g.innerHTML='<div class="empty"><div class="ei">📦</div><div style="font-size:15px;font-weight:700;margin-bottom:.5rem">لا يوجد منتجات بعد</div><div style="font-size:13px">ابعت صورة للبوت وهتظهر هنا تلقائياً</div></div>';
+    return;
+  }
+  g.innerHTML=products.map(function(p,i){
+    var isNew=newIds.has(i);
+    var isSel=selectedSet.has(i);
+    var imgHtml=p.img_b64
+      ?'<img src="'+p.img_b64+'" alt="صورة المنتج">'
+      :'<div class="iz-ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>بدون صورة</span></div>';
+    var selOverlay=selectMode?'<div onclick="toggleSelect('+i+')" style="position:absolute;inset:0;z-index:5;cursor:pointer;background:'+(isSel?'rgba(31,78,121,.15)':'transparent')+'"></div>':''
+    var checkBox=selectMode?'<div onclick="toggleSelect('+i+')" style="position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:6px;border:2px solid '+(isSel?'var(--accent)':'#fff')+';background:'+(isSel?'var(--accent)':'rgba(0,0,0,.3)')+';display:flex;align-items:center;justify-content:center;z-index:6;cursor:pointer;font-size:13px;color:#fff">'+(isSel?'✓':'')+'</div>':'';
+    return '<div class="pc'+(isNew?' new':'')+(isSel?' selected-card':'')+'" id="c'+i+'" onclick="openEdit('+i+')" style="cursor:pointer">'
+      +selOverlay
+      +'<div class="cn">'+(i+1)+'</div>'
+      +checkBox
+      +(isNew&&!selectMode?'<div class="new-badge">جديد</div>':'')
+      +'<div class="iz">'+imgHtml+'</div>'
+      +'<div class="cb">'
+        +'<div class="fl"><lbl>رقم الصنف</lbl><div class="fv">'+xe(p.sku||'—')+'</div></div>'
+        +'<div class="fl"><lbl>وصف الصنف</lbl><div class="fv">'+xe(p.desc||'—')+'</div></div>'
+        +'<div class="fl"><lbl>السعر</lbl><div class="fv pri">'+xe(p.price||'—')+'</div></div>'
+      +'</div>'
+      +'<div style="padding:0 .75rem .75rem;display:flex;gap:6px;align-items:center">'
+        +(selectMode?'':'<span style="font-size:10px;color:var(--t3);flex:1">اضغط للتعديل</span>')
+        +'<button class="rm-btn" style="width:auto;padding:0 10px" onclick="event.stopPropagation();deleteProduct('+i+')">🗑</button>'
+      +'</div>'
+    +'</div>';
+  }).join('');
+}
+
+async function deleteProduct(idx){
+  if(!confirm('هتحذف المنتج ده؟')) return;
+  try{
+    await fetch('/api/products/'+idx,{method:'DELETE'});
+    await fetchProducts();
+  }catch(e){alert('تعذر الحذف')}
+}
+
+function updateStats(){
+  document.getElementById('stt').textContent=products.length;
+  document.getElementById('sti').textContent=products.filter(function(p){return p.img_b64}).length;
+  document.getElementById('stp').textContent=products.filter(function(p){return p.price}).length;
+}
+
+function updateStatus(msg,err){
+  var el=document.getElementById('statusTxt');
+  el.textContent=msg;
+  el.style.color=err?'var(--a3)':'var(--t2)';
+}
+
+function toggleAR(){
+  autoRefresh=!autoRefresh;
+  var t=document.getElementById('arToggle');
+  t.classList.toggle('on',autoRefresh);
+  if(autoRefresh) startAR();
+  else if(arTimer){clearInterval(arTimer);arTimer=null}
+}
+
+function startAR(){
+  if(arTimer) clearInterval(arTimer);
+  arTimer=setInterval(fetchProducts,3000);
+}
+
+async function exportExcel(){
+  setSt('جاري التصدير...',false,true);
+  try{
+    var resp=await fetch('/api/export');
+    if(!resp.ok){setSt('مفيش منتجات',true);return}
+    var blob=await resp.blob();
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;a.download='كتالوج_المنتجات.xlsx';a.click();
+    URL.revokeObjectURL(url);
+    setSt('✓ تم التصدير',false);
+  }catch(e){setSt('تأكد إن السيرفر شغال',true)}
+}
+
+function setSt(m,err,load){var el=document.getElementById('gst');el.textContent=m;el.style.color=err?'#ff7b7b':load?'rgba(255,255,255,.5)':'#7ee787'}
+function xe(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// بداية
+fetchProducts();
+startAR();
+</script>
+</body>
+</html>
