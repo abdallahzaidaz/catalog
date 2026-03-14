@@ -12,7 +12,8 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 # ══════════════════════════════════════════
 BOT_TOKEN        = "8516575200:AAGgJhyc4S_rXvQHz7Kx0-PWpHf1nSuwkPs"
-PORT             = 5000
+# ملاحظة لـ Render: سيتم تجاهل PORT هنا واستخدام متغير البيئة بدلاً منه
+PORT             = 5000 
 APPS_SCRIPT_URL  = "https://script.google.com/macros/s/AKfycbyKPt0-1Q3MORjB3w4Ui72eQBTVHbaWw7GbIiw3tALRHC0FGBxCE1D3PH_TwZsXP-XZYg/exec"
 
 BASE_DIR   = Path(__file__).parent
@@ -60,8 +61,6 @@ def api_products():
                 with open(img_path, "rb") as f:
                     item["img_b64"] = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
             except: pass
-        if not item["img_b64"] and p.get("img_url"):
-            item["img_b64"] = convert_gdrive_url(p["img_url"])
         result.append(item)
     return jsonify({"products": result, "total": len(result)})
 
@@ -81,35 +80,6 @@ def bulk_delete():
         save(data)
     return jsonify({"ok": True})
 
-@app.route("/api/products/<int:idx>", methods=["DELETE"])
-def delete_product(idx):
-    data = load()
-    if 0 <= idx < len(data):
-        data.pop(idx)
-        save(data)
-        return jsonify({"ok": True})
-    return jsonify({"ok": False}), 404
-
-# (تم الإبقاء على دوال Edit و Import و Proxy و Add Product كما هي في كودك الأصلي)
-@app.route("/api/products/<int:idx>", methods=["PUT"])
-def edit_product(idx):
-    data = load()
-    if not (0 <= idx < len(data)): return jsonify({"ok": False}), 404
-    p = data[idx]
-    p["sku"] = request.form.get("sku", p.get("sku", ""))
-    p["desc"] = request.form.get("desc", p.get("desc", ""))
-    p["price"] = request.form.get("price", p.get("price", ""))
-    if "image" in request.files:
-        f = request.files["image"]
-        if f and f.filename:
-            import uuid
-            img_path = str(Path(IMGS_DIR) / (uuid.uuid4().hex + Path(f.filename).suffix))
-            f.save(img_path)
-            p["img_path"] = img_path
-    data[idx] = p
-    save(data)
-    return jsonify({"ok": True})
-
 @app.route("/api/export")
 def export_excel():
     data = load()
@@ -117,48 +87,31 @@ def export_excel():
     _build_excel(data)
     return send_file(OUT_EXCEL, as_attachment=True)
 
-def convert_gdrive_url(url):
-    import re
-    if not url: return url
-    m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)", url)
-    if m: return f"https://drive.google.com/uc?export=view&id={m.group(1)}"
-    return url
-
 def _build_excel(data):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "كتالوج"
-    hfill = PatternFill("solid", fgColor="1F4E79")
-    hfont = Font(bold=True, color="FFFFFF")
+    hfill, hfont = PatternFill("solid", fgColor="1F4E79"), Font(bold=True, color="FFFFFF")
     center = Alignment(horizontal="center", vertical="center", wrap_text=True)
-
     for col, h in enumerate(["صوره الصنف","الصنف رقم","وصف الصنف","السعر"], 1):
-        c = ws.cell(row=1, column=col, value=h)
-        c.fill, c.font, c.alignment = hfill, hfont, center
-
-    ws.column_dimensions["A"].width = 16
-    ws.column_dimensions["B"].width = 18
-    ws.column_dimensions["C"].width = 30
-    ws.column_dimensions["D"].width = 12
-
+        c = ws.cell(row=1, column=col, value=h); c.fill, c.font, c.alignment = hfill, hfont, center
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 16, 18
+    ws.column_dimensions["C"].width, ws.column_dimensions["D"].width = 30, 12
     for i, p in enumerate(data):
-        row = i + 2
-        ws.row_dimensions[row].height = 75
+        row = i + 2; ws.row_dimensions[row].height = 75
         ws.cell(row=row, column=2, value=p.get("sku","")).alignment = center
         ws.cell(row=row, column=3, value=p.get("desc","")).alignment = center
         ws.cell(row=row, column=4, value=p.get("price","")).alignment = center
-
         ip = p.get("img_path", "")
         if ip and Path(ip).exists():
             try:
-                img_obj = XLImage(ip)
-                img_obj.width = img_obj.height = 75
+                img_obj = XLImage(ip); img_obj.width = img_obj.height = 75
                 ws.add_image(img_obj, f"A{row}")
             except: pass
     wb.save(OUT_EXCEL)
 
 # ══════════════════════════════════════════
-#  Telegram Bot (نفس نظامك الأصلي بالظبط)
+#  Telegram Bot
 # ══════════════════════════════════════════
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text("👋 أهلاً! ابعت الصورة وسجل بياناتك.")
@@ -184,12 +137,7 @@ async def got_desc(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def got_price(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     data = load()
-    data.append({
-        "sku": ctx.user_data.get("sku", ""),
-        "desc": ctx.user_data.get("desc", ""),
-        "price": update.effective_message.text,
-        "img_path": ctx.user_data.get("img_path", ""),
-    })
+    data.append({"sku": ctx.user_data.get("sku", ""), "desc": ctx.user_data.get("desc", ""), "price": update.effective_message.text, "img_path": ctx.user_data.get("img_path", "")})
     save(data)
     await update.effective_message.reply_text(f"✅ تم الحفظ! منتج رقم {len(data)}")
     return ConversationHandler.END
@@ -204,7 +152,7 @@ async def export_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not data: return
     _build_excel(data)
     with open(OUT_EXCEL, "rb") as f:
-        await update.effective_message.reply_document(document=f, filename=OUT_EXCEL)
+        await update.effective_message.reply_document(document=f, filename="الكتالوج.xlsx")
 
 def run_bot():
     async def _run():
@@ -218,34 +166,18 @@ def run_bot():
             },
             fallbacks=[CommandHandler("cancel", lambda u,c: ConversationHandler.END)],
         )
-        tg.add_handler(CommandHandler("start", start))
-        tg.add_handler(CommandHandler("clear", clear_cmd))
-        tg.add_handler(CommandHandler("export", export_cmd))
-        tg.add_handler(conv)
-        await tg.initialize()
-        await tg.start()
-        await tg.updater.start_polling()
-        await asyncio.Event().wait()
+        tg.add_handler(CommandHandler("start", start)); tg.add_handler(CommandHandler("clear", clear_cmd))
+        tg.add_handler(CommandHandler("export", export_cmd)); tg.add_handler(conv)
+        await tg.initialize(); await tg.start()
+        await tg.updater.start_polling(); await asyncio.Event().wait()
     asyncio.run(_run())
-# ══════════════════════════════════════════
-#  Main
-# ══════════════════════════════════════════
+
 def main():
-    print("=" * 50)
-    print("🚀 سيرفر كتالوج المنتجات بدأ العمل على ريندر")
-    print("=" * 50)
-
-    # تشغيل البوت في thread منفصل
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
-    bot_thread.start()
-
-    # جلب رقم المنفذ من نظام ريندر (ضروري جداً)
-    # لو مش موجود هيستخدم 5000 كـ افتراضي
+    print("🚀 السيرفر يعمل...")
+    threading.Thread(target=run_bot, daemon=True).start()
+    # تعديل مهم لـ Render لقراءة المنفذ تلقائياً
     render_port = int(os.environ.get("PORT", 5000))
-
-    # تشغيل السيرفر
     app.run(host="0.0.0.0", port=render_port, debug=False, use_reloader=False)
 
 if __name__ == "__main__":
     main()
-
